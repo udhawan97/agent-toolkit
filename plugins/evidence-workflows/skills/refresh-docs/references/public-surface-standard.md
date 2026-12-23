@@ -1,6 +1,6 @@
 # Public Surface Standard
 
-Use this reference as the rubric for a `/refresh-docs` implementation. Adapt its patterns to the actual product instead of checking boxes mechanically.
+Use only the sections relevant to the requested surfaces. During maintenance keep the existing design and fix verified defects in place. Composition ideas are options for an explicitly requested redesign.
 
 ## 1. Quality bar
 
@@ -29,7 +29,7 @@ Borrow these strengths, not FolioOrb's exact copy, theme, or page structure:
 - Keep roadmap language explicitly non-binding.
 - Let the product have a voice without sacrificing clarity.
 
-Create a product-specific narrative and visual motif. A trip planner, PDF editor, portfolio tool, and developer utility should not share the same landing-page skeleton.
+Preserve the product's narrative and visual motifs. For a redesign, ground new choices in the product's actual audience and tasks.
 
 ## 3. Evidence and coverage ledger
 
@@ -113,7 +113,7 @@ Treat the page as a product story, not a catalog of cards.
 
 ## 6. Visual system rubric
 
-Score each axis from 1 to 5 before the council review. Revise any axis below 4.
+For an authorized redesign, score each applicable axis from 1 to 5 before council review. Revise low-scoring choices within scope. A score never grants authority to change protected elements.
 
 | Axis | A score of 5 means |
 | --- | --- |

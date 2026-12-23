@@ -1,33 +1,34 @@
 ---
 name: shipped-product-verification
-description: Verify the real shipped surface of Orifold, Golavo, Voyalier, or FolioOrb when the user asks to test the latest app, validate a release candidate, inspect a live site, clean old app copies, or prove a release is actually usable.
+description: Verify the installed, downloaded or live surface of Orifold, Golavo, Voyalier or FolioOrb against a specific release or candidate.
 license: MIT
 ---
 
 # Shipped Product Verification
 
-Treat source correctness as necessary but insufficient. Prove the user-visible artifact that was built, installed, downloaded, or deployed.
+Identify the requested surface first. “Latest” might mean the installed copy, published stable channel, candidate commit or deployed URL. Resolve it from the request and authoritative metadata. Inspect the existing surface before any replacement. Preserve local edits, installations, data, models and worktrees.
 
-## Workflow
+## Match each claim to evidence
 
-1. Establish repo, branch, commit, dirty-tree state, and the intended artifact. Preserve user-owned changes, saved data, model files, and active worktrees.
-2. Run the repository's documented build and test gate. Do not invent a generic command when a canonical script exists.
-3. Build or download the exact artifact under test. Record its version, commit/tag relationship, size, and checksum when available.
-4. Inspect bundle/package structure, metadata, signatures, updater configuration, required resources, and sidecars.
-5. Launch the installed app and exercise the requested real workflow with representative fixtures. Source tests do not substitute for this step.
-6. For releases, inspect hosted CI, release metadata, every expected platform asset, checksums or updater manifests, and the live docs/download page.
-7. For cleanup, inventory first. Keep the accepted installed app and useful Application Support data; remove only confirmed duplicates or stale generated copies.
-8. Recheck git state and report what was automated, what was manually observed, and what remains unverified.
+Use only the rows that apply. Record the identity, environment, observed outcome and any blocker for each. Reuse matching evidence from the same run. Never promote a local build into proof of a downloaded or published artifact.
 
-## Product emphasis
+| Claim | Required evidence |
+| --- | --- |
+| Source or candidate | Checkout, branch, commit and dirty state. Run the repository's required build and test gates for candidate work. |
+| Hosted checks | Exact commit, workflow attempt, required jobs and any skipped or failed steps. |
+| Distributed bytes | Release channel, tag target, version, expected platform assets, size, checksum, signatures and updater manifest. Inspect bundle metadata, resources and sidecars. |
+| Installed behavior | Exact executable, OS and architecture, isolated fixture and observed user outcome. Separate clean install, upgrade with retained fixture data and relaunch. |
+| Public site | Actual live URL, redirect destination and version served. Confirm downloads resolve to the intended bytes. |
 
-- Orifold: open/import, editing fidelity, save/export/reopen, PDF engines, one installed copy, bundle id `com.ud.Orifold`.
-- Golavo: packaged Tauri app, sidecar startup, deterministic forecast authority, evidence-bound AI narration, updater `latest.json`, checksums, and live docs.
-- Voyalier: local-first trip flows, versioned contracts, privacy/redaction, city packs, updater assets, and release approval gates.
-- FolioOrb: portfolio data integrity, updater/install behavior, database preservation, honest metrics, release assets, and live docs.
+For local build or cleanup work follow [Local Testing](../localtesting/SKILL.md) once. Check profile isolation across helpers and restarts before touching writable app state. Use an isolated account when overrides cannot be proven. Never use real records or credentials as fixtures. Cleanup requires a verified replacement, exact preview and separate approval.
 
-Use `PASS`, `PASS WITH FOLLOW-UPS`, `HOLD`, or `BLOCKED`; explain the evidence behind the verdict.
+## Pick the relevant product checks
 
-## Required council gate
+- **Orifold** — `com.ud.Orifold`, open/import, editing fidelity, PDF engines, save/export/reopen and duplicate installations.
+- **Golavo** — sidecar startup, deterministic forecasts, evidence-bound narration and signed updater targets.
+- **Voyalier** — local trip workflows, redaction, city packs, versioned contracts, updater and release approvals.
+- **FolioOrb** — portfolio integrity, migration and recovery, honest metrics and update behavior.
 
-Before communicating material findings or a final result, read and follow [Council Review](../council-review/SKILL.md). Do not run the gate for progress updates, routine questions, or approval requests that contain no material findings.
+Recheck source state if a checkout was used. Report `PASS` for all required evidence, `PASS WITH FOLLOW-UPS` for nonblocking gaps, `HOLD` for confirmed blockers or `BLOCKED` when required proof is unavailable. Identify missing platforms and distinguish automated from manual checks. Verification grants no release or deployment authority.
+
+Follow [Council Review](../council-review/SKILL.md) before material findings or final delivery.

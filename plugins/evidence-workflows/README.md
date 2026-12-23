@@ -4,14 +4,14 @@ One portable plugin bundles all 15 original Agent Toolkit skills for Codex and C
 
 ## General workflows
 
-- `council-review`: challenge important results through two independent review rounds.
-- `dev-review`: coordinate a senior review across code, architecture, UX, and production readiness, then improve only selected findings.
-- `improve-userflow-design`: audit real journeys and improve only selected gaps.
-- `localtesting`: build, install, deduplicate, and verify the real local product surface.
-- `loop-refine-release`: coordinate an explicitly requested implementation-to-local-merge loop.
-- `main-cleanup`: classify and reconcile every branch and worktree without losing unique work.
-- `refresh-docs`: synchronize a product README, website, visuals, and download story.
-- `tech-debt`: trace stack or architecture debt to a real user-flow consequence.
+- `council-review` runs two rounds of independent review per decision, shared across workflows reviewing the same result.
+- `dev-review` tracks evidence, comparable progress and release readiness across reviews. Only selected findings proceed to implementation.
+- `improve-userflow-design` audits real journeys and replays selected gaps under matching conditions.
+- `localtesting` verifies the actual local artifact. Each duplicate removal attempt needs an approved, single-use preview.
+- `loop-refine-release` coordinates an explicitly requested implementation through local merge.
+- `main-cleanup` audits refs without mutation or reconciles branches and worktrees on explicit request.
+- `refresh-docs` updates the README, site, visuals and downloads while preserving the design unless a redesign is requested.
+- `tech-debt` traces stack or architecture debt to an observable user impact.
 
 ## Public product guardrails
 

@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from review_progress import validate_ledger_progress, validate_progress_transition
+
 SCHEMA_VERSION = 3
 MODE_NAMES = {
     "audit": "Mode: Audit",
@@ -622,12 +624,16 @@ def validate_state(value: dict[str, Any], run_id: str, repository_identity: str)
     for field in LIST_FIELDS:
         if not isinstance(value.get(field), list):
             raise TypeError(f"{field} must be a list")
-    finding_ids = [validate_finding(item, run_id, index) for index, item in enumerate(value["findings"])]
-    if len(finding_ids) != len(set(finding_ids)):
+    revisions = {
+        validate_finding(item, run_id, index): item["evidenceRevision"]
+        for index, item in enumerate(value["findings"])
+    }
+    if len(revisions) != len(value["findings"]):
         raise ValueError("finding IDs must be unique")
     selected_findings = [finding for finding in value["findings"] if finding["selected"]]
-    if selected_findings and mode != "Mode: Audit and improve":
-        raise ValueError("selected findings require Mode: Audit and improve")
+    if selected_findings and mode not in {"Mode: Audit and improve", "Mode: Re-verify"}:
+        raise ValueError("selected findings require an implementation or re-verification mode")
+    passed_acceptance = set()
     for index, check in enumerate(value["checks"]):
         if not isinstance(check, dict):
             raise TypeError(f"checks[{index}] must be an object")
@@ -640,31 +646,22 @@ def validate_state(value: dict[str, Any], run_id: str, repository_identity: str)
         if not isinstance(check.get("required"), bool):
             raise TypeError(f"checks[{index}].required must be boolean")
         finding_id = check.get("findingId")
-        if finding_id is not None and finding_id not in finding_ids:
+        if finding_id is not None and finding_id not in revisions:
             raise ValueError(f"checks[{index}].findingId is unknown")
         tree_digest = check.get("treeSha256")
         if not isinstance(tree_digest, str) or not SHA256_PATTERN.fullmatch(tree_digest):
             raise ValueError(f"checks[{index}].treeSha256 is invalid")
         if finding_id is not None:
-            finding = next(item for item in value["findings"] if item["id"] == finding_id)
-            if check["evidenceRevision"] != finding["evidenceRevision"]:
+            if check["evidenceRevision"] != revisions[finding_id]:
                 raise ValueError(f"checks[{index}] evidence revision is stale for its finding")
+            if check["required"] and check["result"] == "PASS":
+                passed_acceptance.add((finding_id, check["name"], tree_digest))
     for finding in selected_findings:
         if finding["status"] != "Resolved":
             continue
         accepted_tree = finding["implementationReceipts"]["seniorFinal"]["treeSha256"]
         for acceptance_check in finding["acceptanceChecks"]:
-            matching = [
-                check
-                for check in value["checks"]
-                if check["required"]
-                and check["result"] == "PASS"
-                and check["findingId"] == finding["id"]
-                and check["name"] == acceptance_check
-                and check["evidenceRevision"] == finding["evidenceRevision"]
-                and check["treeSha256"] == accepted_tree
-            ]
-            if not matching:
+            if (finding["id"], acceptance_check, accepted_tree) not in passed_acceptance:
                 raise ValueError(
                     "Resolved status requires a passing tree-bound check for every acceptance"
                 )
@@ -696,7 +693,13 @@ def validate_state(value: dict[str, Any], run_id: str, repository_identity: str)
         value.get("coverageConfidence") is not None,
         value.get("productionVerdict") is not None,
     )
-    if len(set(scored_fields_present)) != 1:
+    unscored_progress = (
+        score is None
+        and value.get("progress") is not None
+        and value.get("coverageConfidence") == "Low"
+        and value.get("productionVerdict") in {"Hold", "Blocked"}
+    )
+    if len(set(scored_fields_present)) != 1 and not unscored_progress:
         raise ValueError("score, coverageConfidence, and productionVerdict must be recorded together")
     unresolved_p0 = any(
         finding["severity"] == "P0 Blocker" and finding["status"] != "Resolved"
@@ -737,22 +740,6 @@ def validate_state(value: dict[str, Any], run_id: str, repository_identity: str)
         ]
         if unresolved_selected:
             raise ValueError("ready verdict requires every selected finding to be resolved")
-        for finding in selected_findings:
-            accepted_tree = finding["implementationReceipts"]["seniorFinal"]["treeSha256"]
-            for acceptance_check in finding["acceptanceChecks"]:
-                matching = [
-                    check
-                    for check in required_checks
-                    if check["findingId"] == finding["id"]
-                    and check["name"] == acceptance_check
-                    and check["evidenceRevision"] == finding["evidenceRevision"]
-                    and check["treeSha256"] == accepted_tree
-                    and check["result"] == "PASS"
-                ]
-                if not matching:
-                    raise ValueError(
-                        "ready verdict requires a passing tree-bound check for every selected acceptance"
-                    )
     report_path = value.get("reportPath")
     report_digest = value.get("reportSha256")
     council_approval = value.get("reportCouncilApproval")
@@ -766,9 +753,10 @@ def validate_state(value: dict[str, Any], run_id: str, repository_identity: str)
         if council_approval is not None:
             validate_council_approval(council_approval, report_digest)
     if phase in {"awaiting-selection", "complete"} and (
-        score is None or report_path is None or council_approval is None
+        (score is None and not unscored_progress) or report_path is None or council_approval is None
     ):
         raise ValueError(f"phase {phase} requires score, report, and council approval")
+    validate_ledger_progress(value)
 
 
 def report_artifact_status(value: dict[str, Any]) -> str:
@@ -785,6 +773,34 @@ def report_artifact_status(value: dict[str, Any]) -> str:
     if hashlib.sha256(candidate.read_bytes()).hexdigest() != value.get("reportSha256"):
         return "digest-mismatch"
     return "verified"
+
+
+def worktree_stamp(root: Path, revision: str | None) -> str:
+    """Detect local drift without copying worktree paths or untracked content into the ledger."""
+    try:
+        result = subprocess.run(
+            ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "status",
+             "--porcelain=v2", "--no-renames", "--untracked-files=all", "-z"],
+            cwd=root, capture_output=True, check=True, timeout=30,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        raise ValueError("cannot verify the current worktree status") from error
+    digest = hashlib.sha256((revision or "").encode())
+    digest.update(result.stdout)
+    # Porcelain v2 includes index object IDs but no content ID for unstaged files.
+    for record in result.stdout.split(b"\0"):
+        if not record:
+            continue
+        fields = {b"1": 8, b"u": 10, b"?": 1}.get(record[:1])
+        if fields is None:
+            raise ValueError("unexpected Git status record")
+        path = root / os.fsdecode(record.split(b" ", fields)[-1])
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        digest.update(f"{info.st_mode}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}\0".encode())
+    return digest.hexdigest()
 
 
 def command_init(args: argparse.Namespace) -> int:
@@ -845,6 +861,10 @@ def command_show(args: argparse.Namespace) -> int:
     value = load_run(runs, run_id)
     validate_state(value, run_id, str(context["identity"]))
     report_status = report_artifact_status(value)
+    stamp = value["repository"].get("worktreeStamp")
+    changed = None
+    if stamp and context["storageKind"] == "git-common-dir":
+        changed = stamp != worktree_stamp(Path(str(context["root"])), context["revision"])
     print(
         json.dumps(
             {
@@ -852,6 +872,7 @@ def command_show(args: argparse.Namespace) -> int:
                 "activeRepositoryRoot": context["root"],
                 "ledgerPath": str(runs / f"{run_id}.json"),
                 "reportArtifact": report_status,
+                "worktreeChanged": changed,
                 "state": value,
             },
             indent=2,
@@ -886,6 +907,10 @@ def command_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def selections(state: dict[str, Any]) -> dict[str, Any]:
+    return {f["id"]: f["selectionReceipt"] for f in state["findings"] if f["selected"]}
+
+
 def command_save(args: argparse.Namespace) -> int:
     context, storage, runs = storage_paths(Path(args.repo), ensure=True)
     run_id = resolve_run(storage, args.run)
@@ -918,7 +943,24 @@ def command_save(args: argparse.Namespace) -> int:
             repository["storageKind"] = existing["repository"]["storageKind"]
             repository["baseRevision"] = existing["repository"]["baseRevision"]
             repository["currentRevision"] = context["revision"]
+        validate_progress_transition(existing, value)
         validate_state(value, run_id, str(context["identity"]))
+        if value["mode"] == "Mode: Re-verify" and selections(value) != selections(existing):
+            raise ValueError("re-verification must preserve existing user selections")
+        repository.pop("worktreeStamp", None)
+        approval = value.get("reportCouncilApproval")
+        progress = value.get("progress")
+        if context["storageKind"] == "git-common-dir" and (approval or progress):
+            if approval and context["revision"] and approval["evidenceRevision"] != context["revision"]:
+                raise ValueError("report approval must match the current Git revision")
+            stamp = worktree_stamp(Path(str(context["root"])), context["revision"])
+            previous = existing["repository"].get("worktreeStamp")
+            if previous and stamp != previous:
+                if approval and approval == existing.get("reportCouncilApproval"):
+                    raise ValueError("worktree changed since report approval; recheck the candidate")
+                if progress and existing.get("progress") and progress["current"] == existing["progress"]["current"]:
+                    raise ValueError("worktree changed since scoring; refresh the candidate evidence")
+            repository["worktreeStamp"] = stamp
         if value.get("reportPath") is not None:
             report_status = report_artifact_status(value)
             if report_status != "verified":
@@ -1176,6 +1218,22 @@ def command_self_test(_: argparse.Namespace) -> int:
                 }
                 return selected_value
 
+            reverify = selected_state()
+            reverify["mode"] = "Mode: Re-verify"
+            reverify["phase"] = "verification"
+            validate_state(reverify, run_id, str(context["identity"]))
+            input_path.write_text(json.dumps(reverify), encoding="utf-8")
+            try:
+                save_args.expected_updated_at = saved["updatedAt"]
+                command_save(save_args)
+            except ValueError as error:
+                if "preserve existing user selections" not in str(error):
+                    raise
+            else:
+                raise AssertionError("re-verification added a new selection")
+            reverify["phase"] = "implementation"
+            expect_invalid(reverify, run_id, str(context["identity"]), "re-verify cannot implement")
+
             malformed = json.loads(json.dumps(saved))
             malformed["productionVerdict"] = "Ship it"
             expect_invalid(malformed, run_id, str(context["identity"]), "invalid verdict")
@@ -1319,6 +1377,20 @@ def command_self_test(_: argparse.Namespace) -> int:
                 str(context["identity"]),
                 "ready verdict with unrelated passing check",
             )
+            finding = malformed["findings"][0]
+            check = malformed["checks"][0]
+            check.update(name=finding["acceptanceChecks"][0], findingId=finding["id"])
+            validate_state(malformed, run_id, str(context["identity"]))
+            for field, wrong in (
+                ("treeSha256", "e" * 64),
+                ("evidenceRevision", "older"),
+                ("name", "different check"),
+                ("required", False),
+            ):
+                original = check[field]
+                check[field] = wrong
+                expect_invalid(malformed, run_id, str(context["identity"]), f"invalid {field}")
+                check[field] = original
             malformed = json.loads(json.dumps(saved))
             malformed["phase"] = "implementation"
             expect_invalid(
@@ -1579,6 +1651,12 @@ def command_self_test(_: argparse.Namespace) -> int:
                 ):
                     raise AssertionError("diff review did not preserve a distinct exact base revision")
                 linked_input = root / "linked-update.json"
+                report.write_bytes(original_report)
+                if os.name != "nt":
+                    report.chmod(0o600)
+                for key in ("reportPath", "reportSha256", "reportCouncilApproval"):
+                    linked_value[key] = council_state[key]
+                linked_value["reportCouncilApproval"]["evidenceRevision"] = linked_context["revision"]
                 linked_input.write_text(json.dumps(linked_value), encoding="utf-8")
                 with contextlib.redirect_stdout(io.StringIO()):
                     command_save(
@@ -1597,8 +1675,28 @@ def command_self_test(_: argparse.Namespace) -> int:
                 )
                 if linked_saved["repository"]["activeRoot"] != str(linked.resolve()):
                     raise AssertionError("linked worktree save did not update the active root")
-                with contextlib.redirect_stdout(io.StringIO()):
+                edited = linked / "new file.txt"
+                edited.write_text("first version", encoding="utf-8")
+                show_output = io.StringIO()
+                with contextlib.redirect_stdout(show_output):
                     command_show(argparse.Namespace(repo=str(linked), run=linked_run_id))
+                if json.loads(show_output.getvalue())["worktreeChanged"] is not True:
+                    raise AssertionError("untracked worktree input was missed")
+                try:
+                    command_save(argparse.Namespace(
+                        repo=str(linked), run=linked_run_id, input=str(linked_input),
+                        expected_updated_at=linked_saved["updatedAt"],
+                    ))
+                except ValueError as error:
+                    if "worktree changed since report approval" not in str(error):
+                        raise
+                else:
+                    raise AssertionError("stale approval accepted after a worktree edit")
+                subprocess.run([git, "-C", str(linked), "add", edited.name], check=True, capture_output=True)
+                staged = worktree_stamp(linked, linked_context["revision"])
+                edited.write_text("new unstaged edit", encoding="utf-8")
+                if staged == worktree_stamp(linked, linked_context["revision"]):
+                    raise AssertionError("unstaged edit after staging was missed")
         finally:
             if previous is None:
                 os.environ.pop("DEV_REVIEW_STATE_DIR", None)

@@ -1,40 +1,17 @@
 ---
 name: orifold-workflow
-description: Apply Orifold-specific product, implementation, testing, packaging, cleanup, and release rules whenever work targets the Orifold repository or installed Orifold macOS app.
+description: Protect Orifold document fidelity, local privacy, installed macOS behavior and release channels when working on the app or its docs.
 license: MIT
 ---
 
 # Orifold Workflow
 
-Work from the active Orifold repository checkout. Resolve it from the user's explicit path or the current Git root; never assume a home-directory layout. Use current Orifold terminology; pdFold/PDFold names are historical unless migration evidence is explicitly in scope.
+Resolve the requested checkout or current Git root and inspect status, worktrees and scoped instructions. Preserve existing edits. Use current Orifold terminology. Keep pdFold and PDFold references only for verified migration paths.
 
-## Guardrails
+- **Documents.** Keep PDF operations local. Require explicit, user-initiated consent and a preview of outgoing content for cloud or BYOK features. Use disposable PDF fixtures. Test both a changed document and an unmodified control through save, export and reopen. Check geometry, text, rendering and recovery on the real app.
+- **Source.** Run focused tests first. For app changes run `swift build`, `swift test` and `git diff --check` against the same candidate. Keep documentation-only checks scoped to affected surfaces.
+- **Installed app.** Follow [Local Testing](../localtesting/SKILL.md). Inspect `scripts/install-mac.sh` before use. It may quit an app and remove other copies even with `--no-open`. Prefer package-only checks or an isolated test machine when replacement or cleanup is outside scope. Verify the actual executable, `com.ud.Orifold`, signature, resources, PDFium and the requested flow. Separate ad-hoc launch from distribution acceptance.
+- **Docs.** Maintain the established folded-paper design, typography, palette and artwork in place unless a redesign is requested. Check download resolution when release metadata is unavailable. Omit unverified versions and file sizes.
+- **Releases.** Use [Release Testing](../releasetesting/SKILL.md) for readiness. Verify hosted jobs, versioned DMG, stable aliases, ZIP, checksums, manifest, installer, live docs and tag alignment. Keep rolling prereleases distinct from stable versions. Release approval is separate.
 
-- Preserve unrelated dirty files and worktrees. Never reset user work to make a build convenient.
-- Keep PDF operations local-first. Cloud or BYOK AI must be explicit, user-initiated, and clear about what text leaves the Mac.
-- Treat document fidelity, data safety, and crash-free open/import/save/export/reopen as higher priority than polish.
-- Verify user-visible changes in the running app with real PDF fixtures, not only Swift tests.
-
-## Gates
-
-Start with `git status --short --branch`. Use focused tests while iterating, then run:
-
-```zsh
-swift build
-swift test
-git diff --check
-```
-
-For a clean local acceptance build, use:
-
-```zsh
-scripts/install-mac.sh --clean --verbose
-```
-
-Verify `~/Applications/Orifold.app`, `com.ud.Orifold`, bundle resources and PDFium framework, code signature, running process, requested user flows, and final git state. An ad-hoc build may fail Gatekeeper assessment while still passing code-sign verification and launching.
-
-For release work, verify hosted CI, `Orifold.dmg`, `Orifold.zip`, checksum, `manifest.json`, installer behavior, live docs, and tag/main alignment before declaring success.
-
-## Required council gate
-
-Before communicating material findings or a final result, read and follow [Council Review](../council-review/SKILL.md). Do not run the gate for progress updates, routine questions, or approval requests that contain no material findings.
+Follow [Council Review](../council-review/SKILL.md) before material findings or final delivery.

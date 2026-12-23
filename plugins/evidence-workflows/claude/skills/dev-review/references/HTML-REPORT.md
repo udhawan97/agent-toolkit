@@ -21,13 +21,16 @@ Show confirmed repository/product, revision/build, date, mode, scope, runtime, f
 
 Prominently show:
 
-- overall score as `x.x / 10`;
+- uncapped observed quality as `x.x / 10`, comparable baseline/delta (two decimals if rounding hides progress), and explicit provisional scope;
+- secondary legacy safety score with cap-causing IDs, never the only progress measure;
+- verified fixes and feature/phase criteria as counts with denominators;
+- separate integration and release gate status with the smallest next blocking action;
 - coverage confidence: `High`, `Medium`, or `Low` with one-line rationale;
 - production verdict: `Ready`, `Ready with follow-ups`, `Hold`, or `Blocked`;
 - count by severity and evidence grade;
 - a concise “senior read” that names the strongest quality and largest concern.
 
-The score is not certification. A high score with low coverage confidence must look visibly provisional.
+For imported legacy reports without uncapped evidence, label historical scores as capped/unknown and start a new baseline; do not invent a delta. The score is not certification. A high score with low coverage confidence must look visibly provisional.
 
 ### 2. What works / preserve
 
@@ -41,7 +44,8 @@ Include:
 - a system map from user step through runtime, state, interfaces, persistence, external adapters, and delivery/observability where applicable;
 - architecture hot spots and recent-change rationale;
 - coverage matrix with `Pass`, `Gap`, `Blocked`, `N/A`, or `Not tested`;
-- exact sampling rule and explicit omissions.
+- exact sampling rule and explicit omissions;
+- approved feature/phase acceptance matrix, including implementation, verification, and delivery states as defined in [Progress and Release](PROGRESS-AND-RELEASE.md).
 
 Use inline SVG or hand-built HTML/CSS. Keep diagrams editorial and readable rather than decorative.
 
@@ -71,7 +75,9 @@ Default weights, renormalized across applicable lenses:
 | Operability and observability | 5% |
 | Delivery, dependencies, and docs | 5% |
 
-Show the arithmetic and one evidence sentence per lens. Score only the tested portion of a partially covered lens and label the remainder; `N/A` removes a weight, while `Not tested` does not become a fake zero or pass but lowers coverage confidence. Apply visible headline caps: unresolved `P0 Blocker` caps the overall score at `3.9` and requires verdict `Blocked`; unresolved production-relevant `P1 Major` caps it at `6.4` and normally requires `Hold` unless evidence establishes it is outside the selected release path. Explain any cap next to the score.
+Show arithmetic, tested portions, and evidence per lens. Use the calculator and comparability contract in [Progress and Release](PROGRESS-AND-RELEASE.md). Observed quality is uncapped. `Not tested` removes weight only from its observed denominator; `N/A` removes it from applicable coverage too, with justification. Neither is a pass.
+
+For compatibility with existing ledgers, separately show the legacy safety score: unresolved P0 caps it at 3.9; unresolved P1 caps it at 6.4. List cap-causing IDs and do not apply these caps to observed quality. Preserve the conservative production verdict independently. Retain severity history; never downgrade an unresolved risk just to remove a cap.
 
 Coverage confidence guidance:
 
@@ -120,13 +126,13 @@ Separate:
 - `Preserve / justified` — apparent complexity or convention that should remain;
 - `Deferred` — out of scope, low-impact, speculative, or authority-blocked.
 
-Order fix candidates by user/production impact, evidence strength, reach, risk, and then effort. Do not use low effort to outrank a major recovery or correctness gap.
+Include the dependency-ordered release plan: mandatory gates, prerequisites, status, owner, next action, acceptance and authority. Separate defects from missing evidence, integration, environment, product decisions and permissions. Order fix candidates by user/production impact, evidence strength, reach, risk, and then effort. Do not use low effort to outrank a major recovery or correctness gap.
 
 ### 8. Implementation and production gate
 
 After authorized work, preserve before evidence and add same-condition after evidence. Show changed files, focused tests, worker/senior/peer receipts, neighboring flows checked, full verification commands/results, remaining limitations, score change, confidence change, and final verdict.
 
-Do not call the report `Ready` or `Merge-ready` when a required check failed, a graph known to exist is stale, the real affected surface was not replayed, or the candidate tree differs from what reviewers inspected.
+Do not call the candidate `Merge-ready` when an integration-required check failed, a graph known to exist is stale, selected real-surface acceptance was not replayed, or the candidate differs from what reviewers inspected. Release `Ready` additionally requires all applicable release-qualification gates. Post-publication checks remain pending until authorized publication. Never label a source-scoped verdict as whole-product release readiness.
 
 ### 9. Not tested / blocked
 

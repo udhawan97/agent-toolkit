@@ -1,143 +1,67 @@
 ---
 name: main-cleanup
-description: Audit every local branch, remote branch, and worktree in a Git repository; identify unique relevant work; safely integrate verified work into the default branch; push the completed default branch; and prune only refs proven safe to remove. Use when the user invokes /main-cleanup or asks to check all branches, merge relevant work, consolidate parallel efforts, rescue overlooked changes, synchronize or clean up main, or finish repository branch cleanup.
+description: Audit Git branches and worktrees, rescue unique changes and safely synchronize the default branch. Run cleanup only on explicit request.
 license: MIT
 ---
 
 # Main Cleanup
 
-Consolidate valuable repository work without losing user changes. Finish with a verified, synchronized default branch and an evidence-backed account of every branch.
+## Scope first
 
-## Respect the requested mode
+An explicit `/main-cleanup` or equivalent execution request covers inventory, isolated integration, checks, normal default-branch synchronization for a user-owned repo and cleanup of proven integrated branches within scope. Respect narrower instructions, repository protections and review requirements. A plan, status or audit stays read-only. No force pushes, history rewrites, releases, tags or deployments are implied.
 
-- Execute the workflow when the user invokes `/main-cleanup` or explicitly asks to check, merge, and clean branches.
-- Stay read-only when the user asks only for a plan, audit, explanation, or status report.
-- Treat an execution request as authorization to inspect refs, create a temporary integration branch/worktree, merge relevant work, run repository checks, update and push the default branch, and remove branches proven safely integrated.
-- Do not infer authorization for releases, tags, deployments, force pushes, history rewrites, or deleting ambiguous work.
-- Apply additional user arguments as scope or constraints. Let repository instructions and explicit user constraints override this workflow.
+State a short plan. If fixes, docs and cleanup are requested together, establish one inventory now, integrate the authorized changes before final verification and keep release work separate. Never include unrelated work to obtain a clean status.
 
-## State a brief plan
+## Inventory once
 
-Before mutating Git state, state a short plan covering inventory, relevance analysis, isolated integration, verification, promotion, and cleanup. Proceed without pausing for routine choices. Ask only when ambiguity could discard work, change product intent, or require authority the user did not grant.
+Read repository instructions and verify the Git root, remotes, ownership and default branch. Prefer the designated remote's advertised HEAD over a branch merely named `main`. Check for in-progress operations. Redact credential-bearing remote URLs.
 
-## 1. Establish repository truth
+```sh
+git --no-optional-locks status --short --branch
+git worktree list --porcelain
+git for-each-ref --format='%(refname) %(objectname) %(symref) %(upstream:short) %(committerdate:iso8601) %(subject)' refs/heads refs/remotes
+```
 
-1. Resolve the repository root and confirm this is a Git worktree.
-2. Read applicable `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, release notes, roadmaps, and repository-specific merge or validation instructions.
-3. Identify the default branch from repository and remote evidence. Use `main` when present; otherwise use the configured default branch without renaming it unless requested.
-4. Record before-state evidence:
-   - `git status --short --branch`
-   - `git remote -v`
-   - `git branch -vv`
-   - `git worktree list --porcelain`
-   - local and remote refs with upstream, tip SHA, author date, and subject
-5. Fetch all configured remotes with pruning. Do not treat a stale local tracking ref as current evidence.
-6. Inspect every worktree for staged, unstaged, and untracked files. Never stash, reset, clean, overwrite, move, or delete user-owned changes merely to simplify cleanup.
-7. Inspect local-only default-branch commits and uncommitted work as possible relevant work rather than assuming `origin/<default>` is the whole truth.
-8. Use an isolated temporary worktree and uniquely named integration branch when the current checkout is dirty, another worktree owns the default branch, or multiple branches must be combined. Create temporary paths with `mktemp -d`; record the exact path and ref.
+- Save the original refs before any pruning. Compare each relevant remote with `git ls-remote --symref <remote> HEAD 'refs/heads/*'`. In audit mode use read-only queries and `git --no-optional-locks status` throughout. Never fetch, prune, switch, create worktrees or mutate refs in that mode. Mark unavailable objects and unreachable remotes unverified.
+- In execution mode fetch current branch tips without pruning first. Reconcile the listing with fetched refs, including remote-only and locally stale branches. Check open and recently closed PRs when available.
+- Inspect staged, unstaged and untracked changes in **each** worktree. Account for detached HEADs and local-only default-branch commits. Preserve active, dirty, locked or inaccessible worktrees. Never stash, reset, clean or overwrite user changes.
 
-## 2. Inventory and classify every candidate
+## Classify before building
 
-Include local branches, remote-only branches, branches checked out in other worktrees, and open or recently closed pull requests when `gh` is available. Exclude only the resolved default branch and the temporary integration ref.
+Use the verified default tip as the base. Group identical commit IDs for content analysis, retaining separate ownership, PR, worktree and protection decisions for every ref. Ignore symbolic aliases as candidates. Use `git for-each-ref --merged=<base>` to identify reachable history in one pass. Check for subsequent reverts and unresolved intent before assuming a feature is present.
 
-For each candidate:
+For divergent tips inspect dependencies, commit intent, changed files, tests, generated output and linked PRs. Use `git log --left-right --cherry-pick <base>...<tip>`, `git cherry`, merge bases, `git range-diff` and final content as appropriate. For squash merges and partial replays, compare the actual change with the current tree. A merge flag, age, name, patch ID or green CI alone proves too little. Query an existing Graphify graph before broad cross-file searches and corroborate in source.
 
-1. Determine ancestry and stacking relationships with the default branch and other candidates.
-2. Inspect commit subjects, full diffs, changed files, tests, documentation, generated artifacts, and linked issue or pull-request context.
-3. Distinguish unique work from replayed or squash-merged work. Do not rely only on `merge-base --is-ancestor` or the hosting provider's merged flag. Use evidence such as:
-   - `git log --left-right --cherry-pick <default>...<candidate>`
-   - `git cherry <default> <candidate>`
-   - merge-base and ancestry checks
-   - direct commit and final-tree diffs
-   - `git range-diff` when commits were rebased, replayed, or squashed
-4. If `graphify-out/graph.json` exists and cross-file behavior affects relevance, query the existing graph before broad source searching. Corroborate graph results with current diffs and source.
-5. Classify the candidate and record concise evidence:
-   - **Integrate**: contains unique, coherent work that still fits current product intent and can be verified.
-   - **Already present**: its meaningful change is already in the default branch, even if commit hashes differ.
-   - **Preserve**: active, ambiguous, externally owned, attached to a dirty worktree, blocked by a material decision, or not yet safe to integrate.
-   - **Obsolete**: superseded or irrelevant work with no unique value worth rescuing.
-6. Treat generated-only drift, dependency churn, experiments, and partial features as relevant only when their source and current product intent support them.
-7. Prefer rescuing a clear valuable subset from a mixed branch over merging unrelated or obsolete changes wholesale.
+Record one decision per candidate.
 
-Never classify by branch name, age, apparent merge status, or green CI alone.
+| Decision | Evidence |
+| --- | --- |
+| Integrate | Unique, coherent, still wanted and testable. Identify the smallest complete subset. |
+| Already present | Reachable or equivalent behavior confirmed in the current default branch. |
+| Preserve | Active, externally owned, dirty, ambiguous, unverifiable or blocked by a decision. |
+| Obsolete | Proven superseded or irrelevant. Retain unmerged refs unless separately authorized. |
 
-## 3. Build an integration order
+If no integration or synchronization is needed, skip the integration worktree, empty commits, redundant builds and pushes. Still run required checks, evaluate any authorized cleanup and verify the end state. A read-only audit ends with the inventory and proposed actions.
 
-1. Order stacked or dependent branches from foundation to dependent work.
-2. Merge complete coherent branches using the repository's established history convention. Infer that convention from repository instructions and recent default-branch history.
-3. If no convention exists, preserve provenance for complete branches with an explicit merge commit; cherry-pick the minimal coherent commits from mixed branches.
-4. Avoid rebasing or rewriting user branches unless explicitly requested.
-5. Re-fetch and ensure the integration base is current before the first integration.
+## Integrate and verify
 
-## 4. Integrate safely
+1. Recheck the base and candidate tips. For changes, use a unique integration branch in a disposable worktree under a private temporary directory. Record both. Order stacked work from foundation to dependents and apply each change once.
+2. Follow repository history conventions. Otherwise use a merge commit for a complete branch or cherry-pick coherent commits from a mixed one. Resolve conflicts using current contracts, source and tests. Preserve uncertain work and continue independent candidates.
+3. Inspect each delta for reverts, secrets, generated drift and scope. Record source and resulting commits, method, conflicts and focused checks. Repair only clear integration defects.
+4. Rebuild tracked outputs on the combined tree. Run required formatting, lint, types, tests, builds and real-surface checks. If a graph existed, run `graphify update .` and verify a scoped query after changes. A failed refresh blocks promotion.
+5. Require clean integration state and passing gates. Recheck the live default and source tips before promotion. Reconcile movement and rerun affected checks. Never push a stale or partially validated result.
 
-For each **Integrate** candidate:
+## Synchronize and clean
 
-1. Apply only its relevant unit to the isolated integration branch.
-2. Resolve conflicts from current source, tests, product contracts, and branch intent. Never resolve a whole conflict set by blindly choosing `ours` or `theirs`.
-3. Check the resulting diff for accidental reversions, generated-file drift, secrets, debug artifacts, or unrelated changes.
-4. Run the smallest meaningful targeted validation before proceeding to the next candidate.
-5. Record the source branch, source commits, integration method, resulting commit, conflicts, and validation.
-6. Stop and preserve the candidate when conflict resolution requires a material product decision or when its intent cannot be established from evidence.
+- Check automatic release, deployment and notification triggers before pushing or merging. If the destination would cause an unauthorized external action, preserve the verified candidate and report that specific boundary.
+- Fast-forward the local default in its owning worktree only when safe. Preserve dirty or divergent local state. When authorized and fast-forwardable, push the verified commit directly with a normal non-force refspec. Respect local-only requests, unfamiliar remotes and branch protection. Use an authorized PR path when required, wait for required checks and confirm the actual merged result.
+- Verify the remote default SHA and content independently before deleting anything. For each exact ref, recheck its tip, PRs, protection and worktree ownership. Retain any changed ref for fresh review. Protect default, long-lived, open-PR, checked-out and preserved branches.
+- Prefer `git branch -d -- <name>` for confirmed ancestors. Force-delete a local non-ancestor only within authorized cleanup after recording its exact tip and proving full equivalence with multiple independent signals. Preserve it if its history still matters or ownership is unclear. Never use patterns or bulk force deletion.
+- Remote deletion also requires explicit remote cleanup scope, user ownership, verified integration and no dependencies. Require deletion conditional on the inspected remote tip. If that cannot be guaranteed, preserve the ref.
+- Remove only clean task-created worktrees and refs whose work is proven present on the promoted branch. Prune stale tracking refs and worktree metadata only after confirming no unique work or unavailable checkout depends on them.
 
-After all candidates are combined:
+## Finish
 
-1. Rebuild generated outputs from the complete integration tree when the repository owns generated artifacts. Never rebuild from a tree missing another required branch.
-2. Run formatting, linting, type checking, unit/integration tests, builds, and repository-specific checks in proportion to the change risk.
-3. Exercise real user-facing or packaged surfaces when repository instructions require them; source tests alone do not replace shipped-surface verification.
-4. If the repository already has a Graphify graph, run `graphify update .` and verify one scoped query against the refreshed graph. Treat refresh failure as a completion gate.
-5. Diagnose failures. Repair only bounded integration defects whose intended result is clear; do not mask, skip, or weaken checks to make the cleanup pass.
-6. Re-fetch the remote default branch after validation. If it moved, integrate the new tip and rerun affected checks.
+Recheck local and remote default SHAs, worktree status, pending Git operations, required checks and every original candidate. Lead with clean, verified and synchronized status separately. Include a compact per-ref table with evidence, method, cleanup action and preserved work, then conflicts and blockers. Explicitly identify local divergence or remaining temporary paths. Never claim complete integration with unaccounted work.
 
-## 5. Promote and synchronize the default branch
-
-1. Require a clean integration worktree and passing required checks.
-2. Update the local default branch by fast-forward when it is not protecting user changes in another worktree.
-3. If a dirty worktree owns the local default branch, preserve it. Push the verified integration commit to the remote default branch with a normal non-force refspec when doing so is a valid fast-forward, then report the intentionally preserved local state.
-4. For user-owned repositories, push the verified default branch by default. Respect explicit review-only requests, unfamiliar or collaborative remotes, branch protection, required pull requests, and required checks.
-5. When branch protection requires a pull request, push the integration branch, open or update the PR, wait for required checks, and merge through the repository's normal path when authorized. Do not bypass protection.
-6. Never force-push the default branch.
-7. Verify the local and remote default-branch SHAs after promotion. Do not call the task complete from a successful push message alone.
-
-## 6. Clean branches and temporary state
-
-Clean only after the verified work is present on the remote default branch.
-
-1. Protect the default branch, long-lived protected branches, open-PR branches, branches owned by dirty worktrees, and every **Preserve** candidate.
-2. Delete exact local branch names only after proving their relevant content is integrated or patch-equivalent. Prefer `git branch -d` for ancestor-merged branches.
-3. Use force deletion for a non-ancestor local branch only when patch equivalence is proven by multiple signals and the exact ref is recorded. Never use a pattern or broad deletion loop for force deletion.
-4. Delete an exact remote branch only when the repository is user-owned, the cleanup request covers remote refs, the remote default branch contains its relevant work, no open PR or worktree depends on it, and the ref is not protected.
-5. Preserve obsolete-but-unmerged or ambiguous branches and report them instead of guessing that they are disposable.
-6. Remove the temporary worktree and integration branch only after confirming they are clean and their commit is reachable from the promoted default branch.
-7. Prune stale tracking refs and stale worktree metadata. Do not run `git clean`, `reset --hard`, broad recursive deletion, or destructive commands against unresolved paths.
-
-## 7. Verify the clean end state
-
-Confirm:
-
-- the expected default branch is checked out where safe;
-- required work is reachable from the default branch;
-- local and remote default SHAs match, or any intentionally preserved local divergence is explicit;
-- required checks pass on the final tree;
-- no merge, rebase, cherry-pick, or bisect is in progress;
-- temporary integration refs and worktrees are gone;
-- every original candidate has a recorded disposition;
-- protected, active, ambiguous, and user-owned dirty work remains intact.
-
-## Report the result
-
-Lead with whether the default branch is clean, verified, and synchronized. Include:
-
-1. the final local and remote SHA;
-2. checks run and their outcomes;
-3. a compact table of each branch with classification, evidence, integration method or preservation reason, and cleanup action;
-4. conflicts or adaptations made;
-5. branches/worktrees deliberately preserved and why;
-6. deleted local and remote refs;
-7. any blocker preventing full completion.
-
-Do not say “all branches are merged” unless every branch was inventoried and every relevant change is reachable from the final default branch or proven patch-equivalent.
-
-## Required council gate
-
-Before communicating material findings or a final result, read and follow [Council Review](../council-review/SKILL.md). Do not run the gate for progress updates, routine questions, or approval requests that contain no material findings.
+Follow [Council Review](../council-review/SKILL.md) before material findings or final delivery.

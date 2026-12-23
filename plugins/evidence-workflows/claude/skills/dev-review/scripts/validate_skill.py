@@ -19,7 +19,9 @@ DECLARED_FILES = {
     "references/HTML-REPORT.md",
     "references/ORCHESTRATION.md",
     "references/REVIEW-LENSES.md",
+    "references/PROGRESS-AND-RELEASE.md",
     "scripts/review_ledger.py",
+    "scripts/review_progress.py",
     "scripts/validate_skill.py",
 }
 DECLARED_DIRS = {"agents", "references", "scripts"}
@@ -285,7 +287,7 @@ def validate_package(root: Path) -> list[str]:
             if policy != {"allow_implicit_invocation": False}:
                 errors.append("agents/openai.yaml must keep invocation explicit")
 
-    for script_name in ("scripts/review_ledger.py", "scripts/validate_skill.py"):
+    for script_name in ("scripts/review_ledger.py", "scripts/review_progress.py", "scripts/validate_skill.py"):
         script_path = root / script_name
         if script_path.is_file():
             try:
@@ -373,6 +375,14 @@ def main() -> int:
             errors.append("review_ledger.py self-test failed: " + completed.stderr.strip())
         else:
             checked.append("ledger self-test")
+        progress_test = subprocess.run(
+            [sys.executable, str(root / "scripts" / "review_progress.py"), "--self-test"],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        if progress_test.returncode != 0:
+            errors.append("review_progress.py self-test failed: " + progress_test.stderr.strip())
+        else:
+            checked.append("progress self-test")
 
     if args.check_install:
         home = Path.home()

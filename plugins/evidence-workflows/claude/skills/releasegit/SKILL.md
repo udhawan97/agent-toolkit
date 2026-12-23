@@ -1,52 +1,44 @@
 ---
 name: releasegit
-description: Prepare and publish a verified Orifold GitHub release when the user invokes /releasegit or asks to ship a v* or release-v* tag, including tests, packaging, CI, assets, installer paths, checksums, and live release verification.
+description: Prepare or ship an explicitly requested Orifold GitHub release and verify its commit, hosted build, installers, checksums and live downloads.
 license: MIT
 disable-model-invocation: true
 ---
 
 # ReleaseGit
 
-Ship Orifold from the active repository checkout to a verified GitHub release. Resolve the checkout from the user's explicit path or current Git root; never assume a home-directory layout. Do not treat a tag or local package as completion.
+Resolve the active Orifold checkout, target remote, release channel, version and exact commit. Preparation or readiness alone grants no publication authority. Use [Release Testing](../releasetesting/SKILL.md) for a read-only audit. Preserve unrelated changes and never include them in release bytes.
 
-## Baseline
+## Establish the candidate
 
-1. Run `git status --short --branch`, fetch tags, and compare `HEAD`, `origin/main`, and the requested tag.
-2. Preserve unrelated dirty or untracked files. Ask before including pre-existing changes in a release.
-3. Inspect the current `.github/workflows/release.yml`, README, installer scripts, and the previous release. Derive conventions from current files rather than old pdFold/PDFold history.
+- Check status, HEAD, remote default and the requested remote tag, peeling annotated tags to commits. Inspect the current release workflow, install scripts and previous release. Distinguish a rolling `Orifold-latest` prerelease from a versioned stable release.
+- If an immutable version tag exists at a different commit, return `HOLD`. Never move, delete or recreate it. For a matching tag, inspect existing jobs, drafts and public assets before any retry. Verify an already published release instead of publishing it twice.
+- Inspect push, tag and dispatch triggers. Even a main-branch push may publish rolling assets. Confirm authority for every external effect. Recheck the commit and tag immediately before an authorized action.
 
-## Release gate
+## Verify before publication
 
-Run the applicable checks:
+Run repository-required gates on the exact candidate. Reuse matching evidence from the same run. Before release builds, tags or publication run `graphify update .` and verify a scoped query if a graph exists. A failed refresh blocks release. For the universal package path, check script flags first and use a disposable checkout and fresh private output directory.
 
 ```zsh
-swift build
-swift test
-git diff --check
-zsh -n install.sh
-zsh -n scripts/install-mac.sh
-zsh -n scripts/uninstall-mac.sh
-ORIFOLD_UNIVERSAL=1 ./scripts/install-mac.sh --clean --no-open --package-only --package /tmp/Orifold.zip
+(
+  set -eu
+  package_dir="$(mktemp -d)"
+  swift build
+  swift test
+  git diff --check
+  zsh -n install.sh
+  zsh -n scripts/install-mac.sh
+  zsh -n scripts/uninstall-mac.sh
+  ORIFOLD_UNIVERSAL=1 ./scripts/install-mac.sh --clean --no-open --package-only --package "$package_dir/Orifold.zip"
+)
 ```
 
-Inspect failures before editing. Fix only confirmed blockers, keep patches scoped, and rerun affected gates.
+Verify installed acceptance separately. Inspect installer side effects, including replacement and duplicate removal, before any local install. Use [Local Testing](../localtesting/SKILL.md). Never replace a user's copy merely to inspect a package. Revalidate authorized fixes on the new candidate.
 
-## Publish and verify
+## Publish and check delivery
 
-1. Ensure the requested tag identifies the exact validated commit. If the tag already exists at any other commit, return `HOLD`: never move, delete, recreate, or force-update an existing release tag. Use a new version tag instead.
-2. Let the release workflow build the universal app, DMG, stable-name `Orifold.dmg`, `Orifold.zip`, checksum, and `manifest.json`.
-3. Watch the hosted workflow through completion and inspect logs for any failed or skipped release-critical step.
-4. Verify the GitHub release title, tag, latest/prerelease status, and downloadable assets.
-5. Download the published assets to a temporary directory and verify checksums, bundle metadata, embedded frameworks/resources, and `codesign --verify --deep --strict`.
-6. Verify the one-line installer and latest-release URLs resolve to the intended release.
-7. Verify the live documentation/download page and final `main`/tag alignment.
+Only when explicitly authorized and required gates pass, use the repository's release workflow. Follow the exact commit and job attempt to completion. Investigate failed or skipped required steps. Never bypass signing or review.
 
-For a local acceptance install, use `scripts/install-mac.sh --clean --verbose`, then verify `~/Applications/Orifold.app`, bundle id `com.ud.Orifold`, launch behavior, and a clean source tree.
+Check title, channel, latest status, tag and expected assets. Download the published versioned DMG, stable-name `Orifold.dmg`, `Orifold.zip`, checksums and `manifest.json` into fresh scratch space. Verify checksums, alias equality, app identity, architectures, frameworks, resources and `codesign --verify --deep --strict`. Test the actual distributed image, installer path and live download links. Recheck remote branch and tag alignment.
 
-## Report
-
-End with the exact commit and tag, checks run, published assets, installed/live surfaces verified, remaining risks, and one verdict: `PASS`, `PASS WITH FOLLOW-UPS`, `HOLD`, or `BLOCKED`.
-
-## Required council gate
-
-Before communicating material findings or a final result, read and follow [Council Review](../council-review/SKILL.md). Do not run the gate for progress updates, routine questions, or approval requests that contain no material findings.
+Report commit, channel, version, checks, verified assets, installed and live outcomes, residual risks and the [release verdict](../releasetesting/SKILL.md). Follow [Council Review](../council-review/SKILL.md) at required delivery checkpoints and before final reporting.

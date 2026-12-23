@@ -559,6 +559,7 @@ class UpstreamSafetyTests(unittest.TestCase):
             )
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             self.assertIn("ledger self-test", completed.stdout)
+            self.assertIn("progress self-test", completed.stdout)
             authored_cache_file = skill_root / "scripts" / "__pycache__" / "authored.txt"
             authored_cache_file.write_text("must not be hidden\n", encoding="utf-8")
             rejected = subprocess.run(
@@ -819,6 +820,14 @@ class UpstreamSafetyTests(unittest.TestCase):
             self.assertTrue(first.is_dir())
             self.assertTrue(second.is_dir())
             self.assertIn("changed after preview", result.stderr)
+            second.rename(root / "Outside.app")
+            replay = subprocess.run(
+                [*command, "--apply"], check=False, text=True, capture_output=True, env=env
+            )
+            self.assertNotEqual(replay.returncode, 0)
+            self.assertIn("already used", replay.stderr)
+            self.assertTrue(first.is_dir())
+            self.assertTrue(canonical.is_dir())
 
     def test_obscura_allowlist_has_strong_digests(self) -> None:
         catalog = json.loads((ROOT / "catalog" / "upstreams.json").read_text(encoding="utf-8"))

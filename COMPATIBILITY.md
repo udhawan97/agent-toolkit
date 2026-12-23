@@ -2,17 +2,19 @@
 
 | Surface | Minimum policy | Last verified | Status |
 | --- | --- | --- | --- |
-| Codex CLI | Must expose `codex plugin marketplace` and `codex plugin add` | 0.150.0-alpha.8 on 2026-08-29 | Pass |
-| Claude Code | Must expose `claude plugin marketplace`, `install`, and `validate` | 2.1.214 on 2026-08-29 | Pass |
-| macOS | At least one supported client; launcher can install missing Git/Python with Homebrew | Simplified dual-client install, repeat install, update, doctor, and ownership-safe uninstall passed on 2026-08-29 | Pass |
+| Codex CLI | Must expose `codex plugin marketplace` and `codex plugin add` | 0.180.0-alpha.5 on 2026-12-23 | Pass |
+| Claude Code | Must expose `claude plugin marketplace`, `install`, and `validate` | 2.1.214 on 2026-12-23 | Pass |
+| macOS | At least one supported client. Launcher can install missing Git/Python with Homebrew. | Local core install, update, doctor, discovery and uninstall in isolated homes on 2026-12-23 | Pass |
 | Linux | At least one supported client; launcher supports `apt`, `dnf`, `pacman`, `apk`, and `zypper` for missing Git/Python | Package and POSIX launcher validation configured in CI; native upstream lifecycle pending | Planned |
 | Windows | At least one supported client; launcher supports `winget` for missing Git/Python | Package and PowerShell launcher validation configured in CI; native upstream lifecycle pending | Planned |
 
 Native client behavior is a release gate. Filesystem validation alone does not prove fresh-session discovery.
 
-The published `main` baseline for `dev-review` passed repository validation, both native manifest validators, both packaged skill self-tests, 47 unit tests, and an isolated local-source dual-client install/update/doctor lifecycle on 2026-08-30. Fresh-session invocation and native Windows execution remain separate stable-promotion gates.
+The 2026-12-23 working tree passed local core installation and update in isolated macOS homes. The Codex app server listed all 15 skills without parsing errors. Claude Code listed the same 15 skills. Installed files matched their respective packages, including explicit invocation controls. Both clients passed doctor and removed the test installations and managed guidance. Claude native validation passed. The standalone Codex plugin validator was unavailable.
 
-A pre-`dev-review` 0.3.0 candidate's exact-tree macOS core lifecycle covered marketplace registration, 14 toolkit-owned workflows, guidance merge, repeat installation, update, doctor, toolkit-owned uninstall, and guidance removal in isolated Codex and Claude homes on 2026-08-29. The combined 15-workflow candidate requires a fresh exact-tree lifecycle before promotion.
+The optional `dev-review` progress fields are backward compatible with schema-3 ledgers. A baseline is required for a comparable score change. Git worktree detection uses status and metadata as a warning of stale evidence. Verify the actual candidate manifest separately. The macOS cleanup helper requires a fresh, owner-only preview for each apply attempt, including retries.
+
+The local core check excludes authenticated skill invocation, native Windows and Linux clients, upstream packages and promotion of an exact published commit.
 
 Hallmark, the three Vercel frontend skills, and the opt-in scheduler are new 0.3 candidate surfaces. The tracked-skill install, repeat update, receipt comparison, and doctor paths passed in isolated Codex and Claude homes against the current upstream commits on 2026-08-30. Scheduler configuration and platform command generation are covered by repository tests; a complete recommended-profile rerun and native scheduler activation check are still required before promotion.
 

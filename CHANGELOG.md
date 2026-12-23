@@ -2,6 +2,11 @@
 
 ## 0.3.0 - Unreleased
 
+- Streamlined the most-used workflows and consolidated duplicate council requests for the same result at the same decision point. Separate checkpoints still require two independent rounds with four reviewers each.
+- Made `main-cleanup` audits read-only, grouped duplicate branch tips and added a fast path for synchronized repositories. Routine `refresh-docs` work now preserves the existing design. User-flow follow-ups replay selected gaps from the original report.
+- Added comparable review scorecards and separate integration and release checks to `dev-review`. Re-verification preserves user selections, changed coverage suppresses misleading comparisons, and the ledger checks for worktree changes before reusing saved evidence.
+- Separated installed, downloaded and live verification. Local testing checks profile isolation across restarts and consumes each macOS cleanup preview on the first apply attempt. Updated FolioOrb profile isolation and Golavo deterministic forecast checks.
+- Kept Orifold readiness audits separate from installation, repair and publication. Documented rolling versus stable release checks and Voyalier database, credential and updater isolation.
 - Expanded the toolkit-owned plugin from three to all 15 redistribution-cleared personal skills: eight general workflows and seven public product or release guardrails, including the previously omitted cross-client `main-cleanup` workflow and the new `dev-review` production-review workflow.
 - Added the explicit-only `dev-review` workflow: one senior owner coordinates exactly three specialist developers across code, architecture, real user journeys, design craft, correctness, security, reliability, accessibility, performance, and delivery; produces a scored offline report with separate coverage confidence; and implements only run-bound findings selected by the user.
 - Added an owner-only, resumable review ledger with stable run-bound finding IDs, schema validation, atomic writes, persistent advisory writer locking, compare-and-swap updates, evidence/report digests, and research handoff state.

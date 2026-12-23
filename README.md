@@ -76,7 +76,7 @@ AGENT_KIT_CHANNEL=main sh -c "$(curl -fsSL https://raw.githubusercontent.com/udh
 </details>
 
 > [!NOTE]
-> This README follows the unreleased 0.3.0 candidate on `main`. The one-line launchers intentionally use the reviewed `stable` channel and will pick up these changes only after promotion. A previous macOS core lifecycle covered 14 owned workflows; the current 15-workflow candidate and its `recommended` profile still need a fresh clean install/update/doctor run. Linux and Windows run repository and launcher checks in CI; native client lifecycle validation on those platforms is still pending.
+> This README follows the unreleased 0.3.0 candidate. The one-line launchers use the reviewed `stable` channel and will pick up these changes only after promotion. Both clients discovered all 15 skills in a local macOS core installation. The expanded `recommended` profile and native Linux and Windows lifecycles still need separate verification. See [Compatibility](COMPATIBILITY.md).
 
 ## Why it exists
 
@@ -97,12 +97,12 @@ The plugin contains all 15 toolkit-owned skills. Eight work across projects; sev
 | Everyday workflow | What it helps you do |
 | --- | --- |
 | ⚖️ `council-review` | Challenge important results through a two-round evidence review. |
-| 🧑‍💻 `dev-review` | Run a friendly senior production review with three specialist developers, a scored offline report, and approval-gated fixes. |
-| 🧩 `improve-userflow-design` | Audit an end-to-end journey, then improve only the gaps you select. |
+| 🧑‍💻 `dev-review` | Review with three specialists, track comparable progress and separate verified fixes from release readiness. |
+| 🧩 `improve-userflow-design` | Audit a journey, select gaps from the offline report and replay the original steps to verify fixes. |
 | 🧪 `localtesting` | Build, install, verify, and safely preview duplicate local artifacts. |
 | 🔁 `loop-refine-release` | Run an explicitly requested implementation-to-local-merge refinement loop. |
-| 🧹 `main-cleanup` | Reconcile branches and worktrees without losing unique or uncommitted work. |
-| 📚 `refresh-docs` | Bring a README, website, visuals, and download story in sync with the product. |
+| 🧹 `main-cleanup` | Audit branches and worktrees read-only or explicitly request safe integration and cleanup. |
+| 📚 `refresh-docs` | Sync the README, site, assets and downloads in place. Request a redesign explicitly. |
 | 🧭 `tech-debt` | Connect architecture or stack debt to a real user consequence. |
 
 <details>

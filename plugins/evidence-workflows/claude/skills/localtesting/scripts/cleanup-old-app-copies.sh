@@ -15,7 +15,7 @@ usage() {
   print "  --legacy-bundle-id ID  Include a proven former bundle identifier (repeatable)."
   print "  --legacy-executable NAME Include a proven former executable name (repeatable)."
   print "  --scan-root PATH        Scan an additional project/build root (repeatable)."
-  print "  --receipt PATH          Write or verify an owner-only preview receipt."
+  print "  --receipt PATH          Write or verify a single-use, owner-only preview receipt."
   print "  --apply                 Move only candidates bound to --receipt."
   print "  -h, --help              Show this help."
 }
@@ -302,7 +302,7 @@ write_preview_receipt() {
     print -u2 "Receipt parent must be an existing, non-symlink directory: ${receipt_parent}"
     return 1
   fi
-  if [[ -e "${receipt_path}" || -L "${receipt_path}" ]]; then
+  if [[ -e "${receipt_path}" || -L "${receipt_path}" || -e "${receipt_path}.used" || -L "${receipt_path}.used" ]]; then
     print -u2 "Refusing to overwrite an existing receipt path: ${receipt_path}"
     return 1
   fi
@@ -328,7 +328,16 @@ verify_preview_receipt() {
     print -u2 "Apply receipt must have owner-only mode 600: ${receipt_path}"
     return 1
   fi
+  if [[ "$(/usr/bin/head -n 1 "${receipt_path}")" != "agent-toolkit-cleanup-receipt-v1" ]]; then
+    print -u2 "Invalid cleanup preview receipt."
+    return 1
+  fi
   umask 077
+  # Claim the preview atomically before comparing, including on a refused or interrupted apply.
+  if ! /bin/mkdir "${receipt_path}.used" 2>/dev/null; then
+    print -u2 "Cleanup preview already used or unavailable. Create and approve a new preview."
+    return 1
+  fi
   receipt_temporary="$(/usr/bin/mktemp "${TMPDIR:-/tmp}/agent-toolkit-cleanup-current.XXXXXX")"
   if ! emit_receipt > "${receipt_temporary}"; then
     /bin/rm -f -- "${receipt_temporary}"

@@ -29,6 +29,10 @@ One scanner warning, old dependency, large file, TODO, style preference, benchma
 - Check double action, concurrent tab/window, refresh, back/forward, reload, and resume behavior for duplication or state loss.
 - At each step ask: Where am I? What can I do? What happened? What comes next? How can I cancel, retry, or recover safely?
 
+### Planned features and phase completion
+
+Reconcile the approved feature/phase matrix from [Progress and Release](PROGRESS-AND-RELEASE.md). Trace each release-critical criterion through entry point, domain behavior, persistence/output, reopen/recovery, integration and artifact. Verify cross-phase dependencies, defaults/flags, platform variants, unfinished stubs and claimed completion. Separate implementation from exercised acceptance and delivery status. A checked plan or green suite is not evidence that all features work.
+
 ## 2. Product-specific design craft
 
 Create a compact design context record before judging appearance:

@@ -1,29 +1,17 @@
 ---
 name: voyalier-product-contract
-description: Apply Voyalier's frozen product contract, architecture, privacy, accessibility, pack, desktop, and release gates whenever implementing, reviewing, or shipping Voyalier.
+description: Apply Voyalier architecture, local trip data, consent, accessibility, city pack and desktop release requirements.
 license: MIT
 ---
 
 # Voyalier Product Contract
 
-Read `AGENTS.md` first and treat it as authoritative.
+Read the checkout's `AGENTS.md` first. Keep a local-first trip workspace. Never infer permission to book travel, send private details or act as an authority.
 
-- Keep Voyalier a local-first, evidence-backed trip workspace, not an autonomous booking or authority system.
-- Preserve versioned contracts. Breaking contract changes require an ADR and coordinated consumers.
-- Keep domain and deterministic rules in Rust core; keep Tauri and Axum boundaries thin; keep the web UI behind the shared gateway/contracts.
-- Treat documents, pages, provider output, and model output as untrusted. Preserve provenance, timestamps, hashes, license, confidence, and redaction.
-- Remote AI requires explicit consent and a preview of content leaving the device.
-- Preserve keyboard, screen-reader, contrast, reduced-motion, and 200% zoom behavior.
+- Keep deterministic rules and validation in Rust core. Put I/O, persistence and secret access behind application services. Keep Tauri and Axum thin and the UI on the versioned gateway. Breaking changes require an ADR and coordinated consumers.
+- Treat documents, pages, providers and model output as untrusted. Preserve provenance, timestamps, hashes, license, confidence and redaction. Remote AI requires explicit consent and a preview of outgoing content.
+- Use synthetic trips, offline fetchers and in-memory secrets in tests. Before native use confirm the effective database, sidecars, vault and credential store on first launch **and restart**. `VOYALIER_DATA_DIR` alone does not prove isolation. If a relaunch can fall back to a real profile, use an isolated OS account or withhold that test. Never inspect real trips or credentials as a fallback.
+- Exercise the changed journey through save, reopen and recovery. Preserve keyboard, screen-reader, contrast, reduced-motion and 200% zoom behavior. Use focused checks first, then `./scripts/check.sh` and `git diff --check` for the candidate.
+- For release work distinguish dry runs, protected signing, drafts and approved publication. Verify target versions, DMG, EXE, MSI, signatures, `latest.json` updater target, platform checksums, compatible city packs, live docs and tag alignment. A test-key updater run provides no production signing proof. Report clean install and retained-data upgrade separately per OS. Require all applicable approvals and evidence before publication.
 
-Run focused checks while iterating, then the repository gate:
-
-```zsh
-./scripts/check.sh
-git diff --check
-```
-
-For release work, verify the protected release environment, signed updater configuration, DMG/EXE/MSI artifacts, `.sig` files, `latest.json`, per-platform checksums, city-pack compatibility, live docs, and tag/main alignment. Do not publish a draft as stable until approval and artifact checks are complete.
-
-## Required council gate
-
-Before communicating material findings or a final result, read and follow [Council Review](../council-review/SKILL.md). Do not run the gate for progress updates, routine questions, or approval requests that contain no material findings.
+Follow [Council Review](../council-review/SKILL.md) before material findings or final delivery.

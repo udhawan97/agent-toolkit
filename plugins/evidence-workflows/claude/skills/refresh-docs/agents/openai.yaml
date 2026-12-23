@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refresh Docs"
+  short_description: "Sync public docs and downloads in place"
+  default_prompt: "Use $refresh-docs to update the README, site and download guidance against verified product evidence while preserving the existing design."
