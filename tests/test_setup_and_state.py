@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -231,6 +232,69 @@ class LauncherRegressionTests(unittest.TestCase):
         self.assert_update_and_ahead_refusal(
             ["pwsh", "-NoProfile", "-File", str(ROOT / "bin" / "setup.ps1")]
         )
+
+
+class CodexValidatorTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.kit = load_agent_kit()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.kit.STATE_DIR = root / "state"
+        self.standalone = self.kit.STATE_DIR / "validators" / "codex" / self.kit.CODEX_VALIDATOR_REV
+        self.codex = root / "codex"
+        home = patch.dict(os.environ, {"CODEX_HOME": str(self.codex)})
+        home.start()
+        self.addCleanup(home.stop)
+
+    def test_skip_when_missing_and_prefer_configured_system_validator(self) -> None:
+        with (
+            patch.object(self.kit.shutil, "which", return_value="uv"),
+            patch.object(self.kit, "run") as launch,
+            patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            self.kit.validate_codex_plugins([ROOT])
+            self.assertIn("SKIP native Codex validation", output.getvalue())
+            launch.assert_not_called()
+            system = self.codex / "skills/.system/plugin-creator/scripts/validate_plugin.py"
+            system.parent.mkdir(parents=True)
+            system.touch()
+            self.standalone.mkdir(parents=True)
+            self.kit.validate_codex_plugins([ROOT])
+            self.assertEqual(launch.call_args.args[0][-2:], [str(system), str(ROOT)])
+
+    def test_only_verified_standalone_files_are_executed(self) -> None:
+        self.standalone.mkdir(parents=True)
+        files = {name: name.encode() for name in self.kit.CODEX_VALIDATOR_FILES}
+        self.kit.CODEX_VALIDATOR_FILES = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
+        for name, data in files.items():
+            (self.standalone / name).write_bytes(data)
+        (self.standalone / "extra.py").touch()
+
+        def check_command(command, *, capture):
+            self.assertTrue(capture)
+            validator = Path(command[-2])
+            self.assertEqual(validator.name, "validate_plugin.py")
+            self.assertEqual({p.name: p.read_bytes() for p in validator.parent.iterdir()}, files)
+            self.assertIn("PyYAML==6.0.3", command)
+            self.assertIn("-I", command)
+            return subprocess.CompletedProcess(command, 0, stdout="Validated")
+
+        with (
+            patch.object(self.kit.shutil, "which", return_value="uv"),
+            patch.object(self.kit, "run", side_effect=check_command) as launch,
+            patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            self.kit.validate_codex_plugins([ROOT])
+            self.assertIn("standalone openai/codex@", output.getvalue())
+            helper = self.standalone / "identifier_validation.py"
+            helper.write_bytes(b"changed")
+            with self.assertRaisesRegex(self.kit.ToolkitError, "checksum mismatch"):
+                self.kit.validate_codex_plugins([ROOT])
+            helper.unlink()
+            with self.assertRaisesRegex(self.kit.ToolkitError, "Missing or unsafe"):
+                self.kit.validate_codex_plugins([ROOT])
+            launch.assert_called_once()
 
 
 class ReceiptSafetyTests(unittest.TestCase):

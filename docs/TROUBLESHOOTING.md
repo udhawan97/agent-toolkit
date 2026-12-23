@@ -137,7 +137,28 @@ If setup rejects `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, give it a non-empty absolu
 
 ## Native validation is skipped
 
-`validate --native` prints an explicit skip when Claude Code or Codex’s system plugin validator is unavailable. Portable repository validation still runs, but a stable promotion requires both native validators on a supported machine.
+OpenAI [removed the bundled plugin creator](https://github.com/openai/codex/pull/48604). Both `validate --native` and `doctor --native` first look for its validator under the configured `CODEX_HOME` (default `~/.codex`). When it is absent, they can run the last standalone [validator and helper](https://github.com/openai/codex/tree/985cf47a4eb6084b2ff6b30ebdb1216acda85bb4/codex-rs/skills/src/assets/samples/plugin-creator/scripts). This checks the plugin contract at that revision. Test discovery with the installed client separately.
+
+Install `uv` for the pinned PyYAML dependency. For a first-time standalone installation on macOS or Linux, run these commands from the toolkit root.
+
+```sh
+(
+  set -eu
+  umask 077
+  rev=985cf47a4eb6084b2ff6b30ebdb1216acda85bb4
+  parent="$HOME/.agent-toolkit/validators/codex"
+  mkdir -p "$parent"
+  mkdir "$parent/$rev"
+  for file in validate_plugin.py identifier_validation.py; do
+    curl -fsS "https://raw.githubusercontent.com/openai/codex/$rev/codex-rs/skills/src/assets/samples/plugin-creator/scripts/$file" -o "$parent/$rev/$file"
+  done
+  python3 bin/agent-kit validate --native
+)
+```
+
+On Windows, save the same two files unmodified under `%USERPROFILE%\.agent-toolkit\validators\codex\985cf47a4eb6084b2ff6b30ebdb1216acda85bb4` and run `python bin/agent-kit validate --native`.
+
+The toolkit verifies both SHA-256 digests before running the standalone validator. If the revision directory is incomplete or altered, move it aside and repeat the installation. A missing validator prints `SKIP`. Stable promotion still requires both Codex and Claude checks to pass.
 
 ## Recover managed guidance
 

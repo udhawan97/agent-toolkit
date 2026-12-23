@@ -10,7 +10,9 @@
 
 Native client behavior is a release gate. Filesystem validation alone does not prove fresh-session discovery.
 
-The 2026-12-23 working tree passed local core installation and update in isolated macOS homes. The Codex app server listed all 15 skills without parsing errors. Claude Code listed the same 15 skills. Installed files matched their respective packages, including explicit invocation controls. Both clients passed doctor and removed the test installations and managed guidance. Claude native validation passed. The standalone Codex plugin validator was unavailable.
+The 2026-12-23 working tree passed local core installation and update in isolated macOS homes. The Codex app server listed all 15 skills without parsing errors. Claude Code listed the same 15 skills. Installed files matched their respective packages, including explicit invocation controls. Both clients passed doctor and removed the test installations and managed guidance.
+
+Claude native validation and the [standalone Codex validator](docs/TROUBLESHOOTING.md#native-validation-is-skipped) both passed on macOS. Codex CLI 0.180.0-alpha.5 did not bundle the validator. The standalone check used the plugin contract from `openai/codex@985cf47a4eb6` with PyYAML 6.0.3.
 
 The optional `dev-review` progress fields are backward compatible with schema-3 ledgers. A baseline is required for a comparable score change. Git worktree detection uses status and metadata as a warning of stale evidence. Verify the actual candidate manifest separately. The macOS cleanup helper requires a fresh, owner-only preview for each apply attempt, including retries.
 

@@ -2,6 +2,7 @@
 
 ## 0.3.0 - Unreleased
 
+- Native validation honors `CODEX_HOME` and can use a separately installed, checksum-verified OpenAI validator when Codex no longer bundles it. The output identifies the validator used.
 - Streamlined the most-used workflows and consolidated duplicate council requests for the same result at the same decision point. Separate checkpoints still require two independent rounds with four reviewers each.
 - Made `main-cleanup` audits read-only, grouped duplicate branch tips and added a fast path for synchronized repositories. Routine `refresh-docs` work now preserves the existing design. User-flow follow-ups replay selected gaps from the original report.
 - Added comparable review scorecards and separate integration and release checks to `dev-review`. Re-verification preserves user selections, changed coverage suppresses misleading comparisons, and the ledger checks for worktree changes before reusing saved evidence.

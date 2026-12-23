@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import plistlib
@@ -25,6 +26,12 @@ MARKETPLACE = "agent-toolkit"
 DEFAULT_REPO = "udhawan97/agent-toolkit"
 STATE_DIR = Path.home() / ".agent-toolkit"
 STATE_FILE = STATE_DIR / "state.json"
+# Last openai/codex revision before the bundled plugin-creator was removed (#48604).
+CODEX_VALIDATOR_REV = "985cf47a4eb6084b2ff6b30ebdb1216acda85bb4"
+CODEX_VALIDATOR_FILES = {
+    "validate_plugin.py": "f4eeadb733b28b0c3e714de263a76d6542866a672f3e99bdffcf4dbcdf85e944",
+    "identifier_validation.py": "a6d51ce4a9a7e8f85626ff5808a467a67574e7f8cdf1167ffb467c5f67e57223",
+}
 BEGIN_MARKER = "<!-- BEGIN agent-toolkit:guidance -->"
 END_MARKER = "<!-- END agent-toolkit:guidance -->"
 AUTO_UPDATE_LABEL = "com.agent-toolkit.update"
@@ -1225,16 +1232,43 @@ def validate_repo(native: bool = False) -> None:
             print("PASS native Claude marketplace and plugin validation")
         else:
             print("SKIP native Claude validation: claude is not available on PATH")
-    codex_validator = Path.home() / ".codex" / "skills" / ".system" / "plugin-creator" / "scripts" / "validate_plugin.py"
-    if native and codex_validator.is_file():
+        validate_codex_plugins(plugin_dirs)
+
+
+def validate_codex_plugins(plugin_dirs: list[Path]) -> None:
+    validator = client_config_root("codex") / "skills/.system/plugin-creator/scripts/validate_plugin.py"
+    source = "system plugin-creator"
+    with tempfile.TemporaryDirectory(prefix="agent-toolkit-validator-") as staging:
+        if not validator.is_file():
+            installed = STATE_DIR / "validators" / "codex" / CODEX_VALIDATOR_REV
+            reject_symlink_destination(installed)
+            if not installed.exists():
+                print("SKIP native Codex validation: no system or standalone validator. See docs/TROUBLESHOOTING.md")
+                return
+            # Execute only the checked bytes, excluding stale bytecode and extra local modules.
+            for name, expected in CODEX_VALIDATOR_FILES.items():
+                script = installed / name
+                if script.is_symlink() or not script.is_file():
+                    raise ToolkitError(f"Missing or unsafe standalone Codex validator file: {script}")
+                try:
+                    data = script.read_bytes()
+                    if hashlib.sha256(data).hexdigest() != expected:
+                        raise ToolkitError(f"Standalone Codex validator checksum mismatch: {name}")
+                    (Path(staging) / name).write_bytes(data)
+                except OSError as exc:
+                    raise ToolkitError(f"Cannot stage Codex validator file {name}: {exc}") from exc
+            validator = Path(staging) / validator.name
+            source = f"standalone openai/codex@{CODEX_VALIDATOR_REV[:12]}"
+
         uv = shutil.which("uv")
         if not uv:
             raise ToolkitError("Codex native validation requires uv to provide the pinned PyYAML dependency.")
+        command = [uv, "run", "--no-project", "--no-config", "--with", "PyYAML==6.0.3", "python", "-I", "-B"]
         for plugin_dir in plugin_dirs:
-            run([uv, "run", "--with", "PyYAML==6.0.3", "python", str(codex_validator), str(plugin_dir)])
-        print("PASS native Codex plugin validation")
-    elif native:
-        print("SKIP native Codex validation: the system plugin validator is not installed")
+            result = run([*command, str(validator), str(plugin_dir)], capture=True)
+            assert result is not None
+            print(result.stdout.strip())
+        print(f"PASS native Codex plugin validation ({source})")
 
 
 def ensure_clients_available(clients: list[str]) -> None:
